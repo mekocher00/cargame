@@ -1,7 +1,7 @@
 # Parking Lot Hop
 
-A color-matching parking-lot puzzle game. Tap vehicles with a clear path to
-bring them to the dock, where riders board matching cars and buses.
+A color-matching parking-lot puzzle game. Vehicles block one another, so find
+the order that clears a path to the dock and matches riders to cars and buses.
 
 Play the live game: https://mekocher00.github.io/cargame/
 

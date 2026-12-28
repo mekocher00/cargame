@@ -46,7 +46,7 @@ nav{display:flex;justify-content:center;gap:12px;margin:16px}
 <div id="dock"></div>
 <div id="lot"></div>
 <nav><button class="btn" id="undo">Undo</button><button class="btn" id="again">Restart</button></nav>
-<p>Tap or swipe up on a car or bus with a clear path. Riders board the color and symbol that match theirs.</p>
+<p>Some vehicles block others. Find the order that clears a path, then match each car or bus to its riders.</p>
 </main>
 <div id="over"><h2 id="msg"></h2><button class="btn" id="go"></button><button class="btn" id="back">Undo last move</button></div>
 <script>
@@ -68,29 +68,49 @@ function clear(list,v){
   }
   return true;
 }
+function blocks(v,o){
+  let x=v.x+DIR[v.d][0],y=v.y+DIR[v.d][1];
+  while(x>=0&&x<W&&y>=0&&y<H){
+    if(cells(o).some(([a,b])=>a===x&&b===y))return true;
+    x+=DIR[v.d][0];y+=DIR[v.d][1];
+  }
+  return false;
+}
+function isPuzzle(cars,minimum){
+  const blocked=cars.filter(v=>v&&!clear(cars,v));
+  return blocked.length>=minimum&&blocked.some(v=>blocked.some(o=>o!==v&&blocks(v,o)));
+}
 // Vehicles are placed in reverse solving order, so every level can be won.
 function make(n){
-  let seed=n*7919+13;
+  let seed;
   const rnd=k=>{seed=(seed*16807)%2147483647;return seed%k};
   const colors=colorsAt(n),count=Math.min(9+n*2,34),open=Math.min(2+Math.floor(n/5),4),fit=LAYOUTS[(n-1)%LAYOUTS.length][1];
-  const cars=[],taken=new Set();
-  const options=len=>{
-    const out=[];
-    for(let x=0;x<W;x++)for(let y=0;y<H;y++)for(const d in DIR){
-      const v={x,y,d,len};
-      if(cells(v).every(([a,b])=>a>=0&&a<W&&b>=0&&b<H&&fit(a,b)&&!taken.has(a+","+b))&&clear(cars,v))out.push(v);
+  const minimum=Math.max(2,Math.floor(count*.18));
+  let cars,attempt=0;
+  do{
+    seed=n*7919+13+attempt*104729;
+    cars=[];
+    const taken=new Set();
+    const options=len=>{
+      const out=[];
+      for(let x=0;x<W;x++)for(let y=0;y<H;y++)for(const d in DIR){
+        const v={x,y,d,len};
+        if(cells(v).every(([a,b])=>a>=0&&a<W&&b>=0&&b<H&&fit(a,b)&&!taken.has(a+","+b))&&clear(cars,v))out.push(v);
+      }
+      return out;
+    };
+    for(let i=0;i<count;i++){
+      let o=options(rnd(3)?1:2);
+      if(!o.length)o=options(1);
+      if(!o.length)break;
+      const v=o[rnd(o.length)];
+      Object.assign(v,{c:i<colors?i:rnd(colors),seats:v.len>1?6:4,on:0});
+      cells(v).forEach(c=>taken.add(String(c)));
+      cars.push(v);
     }
-    return out;
-  };
-  for(let i=0;i<count;i++){
-    let o=options(rnd(3)?1:2);
-    if(!o.length)o=options(1);
-    if(!o.length)break;
-    const v=o[rnd(o.length)];
-    Object.assign(v,{c:i<colors?i:rnd(colors),seats:v.len>1?6:4,on:0});
-    cells(v).forEach(c=>taken.add(String(c)));
-    cars.push(v);
-  }
+    attempt++;
+  }while(attempt<64&&!isPuzzle(cars,minimum));
+  if(!isPuzzle(cars,minimum))throw new Error(`Could not create a blocked puzzle for level ${n}`);
   const order=[...cars].reverse(),queue=[],act=[];let next=0;
   while(next<order.length||act.length){
     while(act.length<open&&next<order.length){const o=order[next++];act.push({c:o.c,n:o.seats})}
