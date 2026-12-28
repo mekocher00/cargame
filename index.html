@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Parking Lot Hop</title>
-<meta name="claude:search" content="Parking Lot Hop is a color-matching puzzle game. Tap vehicles with a clear path to bring them to the dock, where waiting critters board vehicles of their color. Levels get harder, with undo and restart.">
+<meta name="claude:search" content="Parking Lot Hop is a color-matching puzzle game. Swipe or tap vehicles to clear the lot, then match cars and buses to waiting riders. Levels get harder, with undo, restart, saved progress, and a shared leaderboard.">
 
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -13,6 +13,8 @@ body{font-family:ui-rounded,"SF Pro Rounded",system-ui,sans-serif;background:lin
 main{max-width:420px;margin:auto}
 header{display:flex;justify-content:space-between;align-items:center;padding:8px 2px}
 h1{font-size:1.4rem}
+header>div{display:grid;justify-items:end;gap:2px}
+header small{font-size:.75rem;min-height:1em}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .btn{background:linear-gradient(#ffe45c,#ffb300);box-shadow:0 4px 0 #b86e00;font-weight:800;border-radius:99px;padding:9px 20px}
 #queue{display:flex;justify-content:flex-start;overflow:hidden;background:repeating-linear-gradient(90deg,#f0b566 0 32px,#d99442 32px 34px);box-shadow:0 5px 0 #96591d;border-radius:12px;padding:4px;height:52px}
@@ -36,27 +38,96 @@ nav{display:flex;justify-content:center;gap:12px;margin:16px}
 #queue svg{flex-basis:30px;height:50px}
 #station{position:relative;padding-top:30px}
 #tunnel{position:absolute;right:-4px;bottom:-5px;width:100px;height:90px;pointer-events:none}
+#accountStatus{min-height:1.2em;font-size:.78rem;color:#06324a}
+#login,#leaderboard{position:fixed;inset:0;z-index:20;display:none;align-items:center;justify-content:center;background:#06324aee;padding:18px}
+#login.open,#leaderboard.open{display:flex}
+.panel{width:min(100%,390px);max-height:90vh;overflow:auto;background:#e4f8ff;border:4px solid #00b8a9;border-radius:18px;box-shadow:0 7px 0 #00756b;padding:22px;text-align:left}
+.panel h2{text-align:center;margin-bottom:12px}
+.panel p{font-size:.88rem;margin:10px 0}
+.panel label{display:block;font-weight:700;margin:12px 0 6px}
+.panel input{width:100%;margin-top:5px;border:2px solid #85c9df;border-radius:9px;padding:10px;font:inherit;color:#06324a;background:white}
+.password-row{display:flex;align-items:center;gap:8px}
+.password-row input{flex:1;min-width:0}
+.password-row button{font-weight:800;padding:8px}
+.shared-code{font-size:.8rem;margin:5px 0;color:#31576a}
+.panel .btn{display:block;margin:10px auto 0}
+#loginBoard{display:block;margin:14px auto 0;font-weight:700;text-decoration:underline}
+#leaderStatus{color:#31576a;text-align:center}
+#leaderList{list-style:none;padding:0;max-height:55vh;overflow:auto}
+.leader-row{display:flex;justify-content:space-between;gap:12px;padding:10px;border-bottom:1px solid #acd9e5}
+.leader-row strong{white-space:nowrap}
 </style>
 </head>
 <body>
 <main>
-<header><h1>Parking Lot Hop</h1><b id="lvl"></b></header>
+<header><h1>Parking Lot Hop</h1><div><b id="lvl"></b><small id="playerName"></small></div></header>
 <div id="station"><div id="queue"></div><svg id="tunnel" viewBox="0 0 100 90" aria-hidden="true"><path d="M0 90L14 46L34 22L52 4L72 26L90 40L100 56V90Z" fill="#5f7896" stroke="#12263f" stroke-width="2.5"/><path d="M39 17L52 4L66 20L58 18L52 26L46 17Z" fill="#fff"/><path d="M14 90V62Q14 34 44 34T74 62V90Z" fill="#b9a58c" stroke="#12263f" stroke-width="2.5"/><path d="M22 90V63Q22 42 44 42T66 63V90Z" fill="#0c1726"/><path d="M84 46l9 20h-18zM86 58l12 26H74z" fill="#0f9d62" stroke="#12263f" stroke-width="2"/></svg></div>
 <div id="left"></div>
 <div id="dock"></div>
 <div id="lot"></div>
-<nav><button class="btn" id="undo">Undo</button><button class="btn" id="again">Restart</button></nav>
-<p>Some vehicles block others. Find the order that clears a path, then match each car or bus to its riders.</p>
+<nav><button class="btn" id="undo">Undo</button><button class="btn" id="leaders">Kocher Board</button><button class="btn" id="again">Restart</button></nav>
+<p id="accountStatus" role="status" aria-live="polite"></p>
+<p>Swipe a vehicle in the direction it faces, or tap to move it. Some vehicles block others, so find the right order and match cars or buses to their riders.</p>
 </main>
 <div id="over"><h2 id="msg"></h2><button class="btn" id="go"></button><button class="btn" id="back">Undo last move</button></div>
+<div id="login">
+  <form class="panel" id="loginForm" role="dialog" aria-modal="true" aria-labelledby="loginTitle">
+    <h2 id="loginTitle">Join the Kocher Leadership Board</h2>
+    <label for="loginName">First name</label>
+    <input id="loginName" maxlength="24" autocomplete="given-name" placeholder="Your first name" required>
+    <label for="loginPassword">Password</label>
+    <div class="password-row"><input id="loginPassword" type="password" autocomplete="off" placeholder="1234" inputmode="numeric" required><button id="showPassword" type="button" aria-pressed="false">Show</button></div>
+    <div class="shared-code">Shared password: <strong>1234</strong></div>
+    <p id="loginMessage" role="status" aria-live="polite">Progress is saved on this device and your completed level appears on the public board.</p>
+    <button class="btn" type="submit">Continue</button>
+    <button id="loginBoard" type="button">View the board</button>
+  </form>
+</div>
+<div id="leaderboard">
+  <section class="panel" role="dialog" aria-modal="true" aria-labelledby="leaderTitle">
+    <h2 id="leaderTitle">Kocher Leadership Board</h2>
+    <p id="leaderStatus" role="status" aria-live="polite"></p>
+    <ol id="leaderList" aria-label="Player progress"></ol>
+    <button class="btn" id="closeLeaders" type="button">Close</button>
+  </section>
+</div>
 <script>
 const COL=[["#ff4757","●"],["#ffa800","▲"],["#05c46b","■"],["#0984ff","★"],["#8c52ff","♥"],["#ff4fa3","◆"],["#00bcd4","✚"],["#8d5a3b","☾"]];
 const W=7,H=8,SLOTS=5,DIR={U:[0,-1],D:[0,1],L:[-1,0],R:[1,0]};
 const LAYOUTS=[["Harbor lot",()=>1],["Diamond cove",(x,y)=>Math.abs(x-3)+Math.abs(y-3.5)<=4.5],["Island loop",(x,y)=>!(x>1&&x<5&&y>2&&y<5)],["Crossroads",(x,y)=>(x>1&&x<5)||(y>1&&y<6)],["Twin piers",x=>x!=3],["Four corners",(x,y)=>x!=3&&y!=3&&y!=4||x==3&&(y==3||y==4)],["Tide lanes",(x,y)=>y%3!=2]];
 const colorsAt=n=>Math.min(3+Math.floor((n-1)/3),COL.length);
 const $=id=>document.getElementById(id);
-let level=1,S,hist=[],busy=false,won=false,ac;
-try{level=+localStorage.getItem("hh")||1}catch(e){}
+const PLAYER_KEY="cargame.player",PROFILES_KEY="cargame.profiles",SIGNED_OUT_KEY="cargame.signedOut";
+const firebaseConfig={
+  apiKey:"AIzaSyAiczKby-ItSTf3DkqZ9XTJZjLLvWV0s-M",
+  authDomain:"moss-ember.firebaseapp.com",
+  databaseURL:"https://moss-ember-default-rtdb.firebaseio.com",
+  projectId:"moss-ember",
+  storageBucket:"moss-ember.firebasestorage.app",
+  messagingSenderId:"296850297773",
+  appId:"1:296850297773:web:1af1dbe15d0273a1df4724"
+};
+const normalizeName=name=>name.trim().replace(/\s+/g," ").toLowerCase();
+const safeName=name=>typeof name==="string"&&/^[\p{L}][\p{L}' -]{0,23}$/u.test(name.trim());
+const toLevel=value=>{const n=Number(value);return Number.isInteger(n)&&n>=1?Math.min(500,n):1};
+const toBestLevel=value=>{const n=Number(value);return Number.isInteger(n)&&n>=0?Math.min(500,n):0};
+function readProfiles(){
+  try{
+    const profiles=JSON.parse(localStorage.getItem(PROFILES_KEY)||"{}");
+    return profiles&&typeof profiles==="object"&&!Array.isArray(profiles)?profiles:{};
+  }catch(error){console.error("Could not read saved player profiles:",error);return{}}
+}
+let level=1,S,hist=[],busy=false,won=false,ac,bestLevel=0,player=null,signedOut=false;
+let sharedPlayers=[],sharedReady=false,sharedError=false,sharedDb=null,sharedRef=null,sharedSet=null,sharedGet=null,sharedUid=null;
+try{
+  const saved=JSON.parse(localStorage.getItem(PLAYER_KEY)||"null");
+  if(saved&&safeName(saved.name)){
+    player={name:saved.name,level:toLevel(saved.level),bestLevel:toBestLevel(saved.bestLevel)};
+    level=player.level;bestLevel=player.bestLevel;
+  }else level=toLevel(localStorage.getItem("hh"));
+  signedOut=localStorage.getItem(SIGNED_OUT_KEY)==="1";
+  if(signedOut)player=null;
+}catch(error){console.error("Could not restore saved game progress:",error)}
 
 const cells=v=>Array.from({length:v.len},(_,k)=>[v.x-DIR[v.d][0]*k,v.y-DIR[v.d][1]*k]);
 function clear(list,v){
@@ -163,6 +234,7 @@ const name=v=>v.len>1?"Bus":"Car";
 function draw(){
   const fresh=level>1&&colorsAt(level)>colorsAt(level-1);
   $("lvl").textContent="Level "+level+" of 500";
+  $("playerName").textContent=player?player.name:"";
   $("queue").innerHTML=S.queue.slice(0,14).map((c,i)=>person(c,S.queue.length-i)).join("");
   $("left").textContent=`${LAYOUTS[(level-1)%LAYOUTS.length][0]}: ${S.queue.length} riders waiting`+(fresh?". New color!":"");
   $("dock").innerHTML=S.dock.map(v=>`<div class="slot">${v?art(v,"U")+`<b>${v.on}/${v.seats}</b>`:""}</div>`).join("");
@@ -174,10 +246,28 @@ function draw(){
     e.style.cssText=`left:${x*100/W}%;top:${y*100/H}%;width:${(side?v.len:1)*100/W}%;height:${(side?1:v.len)*100/H}%`;
     e.innerHTML=art(v,v.d);
     e.setAttribute("aria-label",`${name(v)} ${COL[v.c][1]}, ${v.seats} seats, facing ${v.d}`);
-    e.onpointerdown=ev=>{e.setPointerCapture(ev.pointerId);e.down=ev.clientY};
-    e.onpointermove=ev=>{if(e.down!=null)e.style.transform=`translateY(${Math.max(-18,Math.min(0,ev.clientY-e.down))}px)`};
-    e.onpointerup=()=>{if(e.down==null)return;e.down=null;e.style.transform="";tap(i,e)};
-    e.onpointercancel=()=>{e.down=null;e.style.transform=""};
+    e.onpointerdown=ev=>{
+      if(busy)return;
+      e.setPointerCapture(ev.pointerId);
+      e.down={x:ev.clientX,y:ev.clientY};
+      e.dragOffset={x:0,y:0};
+    };
+    e.onpointermove=ev=>{
+      if(!e.down)return;
+      const [dx,dy]=DIR[v.d],distance=Math.max(0,(ev.clientX-e.down.x)*dx+(ev.clientY-e.down.y)*dy),pull=Math.min(32,distance);
+      e.dragOffset={x:dx*pull,y:dy*pull};
+      e.style.transform=`translate(${e.dragOffset.x}px,${e.dragOffset.y}px)`;
+    };
+    e.onpointerup=ev=>{
+      if(!e.down)return;
+      const dx=ev.clientX-e.down.x,dy=ev.clientY-e.down.y,[vx,vy]=DIR[v.d];
+      e.down=null;
+      const distance=dx*vx+dy*vy,across=Math.abs(dx*vy-dy*vx);
+      if(distance>=24&&distance>across){tap(i,e,true);return}
+      e.style.transform="";e.dragOffset={x:0,y:0};
+      if(Math.hypot(dx,dy)<10)tap(i,e,false);
+    };
+    e.onpointercancel=()=>{e.down=null;e.style.transform="";e.dragOffset={x:0,y:0}};
     e.onclick=ev=>{if(!ev.detail)tap(i,e)};$("lot").append(e);
   });
 }
@@ -199,12 +289,176 @@ function stream(){
     q.animate([{transform:`translateX(${dx}px) scale(.6)`,opacity:0},{opacity:1,offset:.2},{transform:"none",opacity:1}],{duration:300+dx*1.6,delay:i*90,fill:"backwards"});
   });
 }
-async function tap(i,e){
+function showLogin(message){
+  if(message)$("loginMessage").textContent=message;
+  $("login").classList.add("open");
+  $("loginName").focus();
+}
+function sharedProfiles(value){
+  return Object.values(value||{}).filter(p=>p&&safeName(p.name)&&Number.isInteger(Number(p.bestLevel))&&Number(p.bestLevel)>=0&&Number(p.bestLevel)<=500)
+    .map(p=>({name:p.name,bestLevel:Number(p.bestLevel),updated:Number(p.updated)||0}));
+}
+function savePlayerProgress(resumeLevel=level){
+  if(!player)return;
+  const profiles=readProfiles(),key=normalizeName(player.name),previous=profiles[key]||{};
+  bestLevel=Math.max(bestLevel,toBestLevel(previous.bestLevel));
+  player={name:player.name,level:toLevel(resumeLevel),bestLevel};
+  profiles[key]={...player,updated:Date.now()};
+  try{
+    localStorage.setItem(PROFILES_KEY,JSON.stringify(profiles));
+    localStorage.setItem(PLAYER_KEY,JSON.stringify(player));
+    localStorage.setItem("hh",String(player.level));
+    $("accountStatus").textContent="";
+  }catch(error){
+    console.error("Could not save player progress:",error);
+    $("accountStatus").textContent="Progress could not be saved on this device. Check browser storage settings.";
+  }
+  publishSharedProfile();
+  renderLeaderboard();
+}
+function publishSharedProfile(){
+  if(!player||!sharedDb||!sharedRef||!sharedSet||!sharedUid)return;
+  const profile={name:player.name,bestLevel,updated:Date.now()};
+  sharedSet(sharedRef(sharedDb,"cargameLeaderboard/"+sharedUid),profile).catch(error=>{
+    console.error("Could not publish player progress:",error);
+    sharedError=true;
+    $("accountStatus").textContent="Progress is saved here; the shared board is unavailable.";
+    renderLeaderboard();
+  });
+}
+function renderLeaderboard(){
+  const byName=new Map(),local=Object.values(readProfiles());
+  [...sharedPlayers,...local,...(player?[player]:[])].forEach(p=>{
+    if(!p||!safeName(p.name))return;
+    const item={name:p.name,bestLevel:toBestLevel(p.bestLevel),updated:Number(p.updated)||0},key=normalizeName(p.name),old=byName.get(key);
+    if(!old||item.bestLevel>old.bestLevel||(item.bestLevel===old.bestLevel&&item.updated>old.updated))byName.set(key,item);
+  });
+  const rows=[...byName.values()].sort((a,b)=>b.bestLevel-a.bestLevel||a.name.localeCompare(b.name));
+  const list=$("leaderList");
+  list.replaceChildren();
+  $("leaderStatus").textContent=sharedError
+    ?"Shared progress is unavailable; showing saves on this device."
+    :sharedReady?"Players are ranked by completed levels. Names and scores are public."
+    :"Connecting to the Kocher Leadership Board…";
+  if(!rows.length){
+    const empty=document.createElement("li");empty.textContent="No players yet. Sign in to join the board.";list.append(empty);return;
+  }
+  rows.forEach((p,i)=>{
+    const row=document.createElement("li"),name=document.createElement("span"),score=document.createElement("strong");
+    row.className="leader-row";
+    name.textContent=`${i+1}. ${p.name}`;
+    score.textContent=p.bestLevel?`Level ${p.bestLevel}`:"Starting";
+    row.append(name,score);list.append(row);
+  });
+}
+function restoreSharedProfile(profile){
+  if(player||signedOut||!profile||!safeName(profile.name))return;
+  const local=readProfiles()[normalizeName(profile.name)]||{};
+  bestLevel=Math.max(toBestLevel(profile.bestLevel),toBestLevel(local.bestLevel));
+  level=Math.max(toLevel(local.level),Math.min(500,bestLevel+1));
+  player={name:profile.name,level,bestLevel};
+  $("login").classList.remove("open");
+  savePlayerProgress();
+  start();
+}
+async function connectSharedLeaderboard(){
+  try{
+    const [appSdk,authSdk,dbSdk]=await Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/11.10.0/firebase-database.js")
+    ]);
+    const app=appSdk.getApps().length?appSdk.getApp():appSdk.initializeApp(firebaseConfig),auth=authSdk.getAuth(app);
+    await auth.authStateReady();
+    const user=auth.currentUser||(await authSdk.signInAnonymously(auth)).user;
+    sharedDb=dbSdk.getDatabase(app);sharedRef=dbSdk.ref;sharedSet=dbSdk.set;sharedGet=dbSdk.get;sharedUid=user.uid;
+    try{
+      const own=await sharedGet(sharedRef(sharedDb,"cargameLeaderboard/"+sharedUid));
+      if(own.exists()){
+        if(!player)restoreSharedProfile(own.val());
+        else if(safeName(own.val().name)&&normalizeName(own.val().name)===normalizeName(player.name)){
+          bestLevel=Math.max(bestLevel,toBestLevel(own.val().bestLevel));
+          level=Math.max(level,Math.min(500,bestLevel+1));
+          savePlayerProgress(level);
+        }
+      }
+    }catch(error){console.error("Could not restore the cloud save:",error);sharedError=true}
+    dbSdk.onValue(sharedRef(sharedDb,"cargameLeaderboard"),snapshot=>{
+      sharedPlayers=sharedProfiles(snapshot.val());
+      sharedReady=true;sharedError=false;
+      if(player)$("accountStatus").textContent="";
+      renderLeaderboard();
+    },error=>{
+      console.error("Could not read the shared leaderboard:",error);
+      sharedError=true;
+      if(player)$("accountStatus").textContent="Progress is saved on this device; the shared board is unavailable.";
+      renderLeaderboard();
+    });
+    if(player){
+      publishSharedProfile();
+      if(sharedError)$("accountStatus").textContent="Progress is saved on this device; the shared board is unavailable.";
+    }
+    renderLeaderboard();
+  }catch(error){
+    console.error("Could not connect to Firebase leaderboard:",error);
+    sharedError=true;
+    if(player)$("accountStatus").textContent="Progress is saved on this device; the shared board is unavailable.";
+    else showLogin("The shared board is offline. Progress can still be saved on this device.");
+    renderLeaderboard();
+  }
+}
+async function signIn(){
+  const name=$("loginName").value.trim().replace(/\s+/g," "),password=$("loginPassword").value;
+  if(!safeName(name)){ $("loginMessage").textContent="Enter a first name up to 24 characters.";return}
+  if(password!=="1234"){ $("loginMessage").textContent="The shared password is 1234.";return}
+  if(sharedDb&&sharedGet){
+    try{sharedPlayers=sharedProfiles((await sharedGet(sharedRef(sharedDb,"cargameLeaderboard"))).val())}
+    catch(error){console.error("Could not refresh the shared leaderboard:",error);sharedError=true}
+  }
+  let canSave=false;
+  try{localStorage.setItem("cargame.storageCheck","ok");localStorage.removeItem("cargame.storageCheck");localStorage.removeItem(SIGNED_OUT_KEY);canSave=true}
+  catch(error){console.error("Could not access player storage:",error)}
+  if(!canSave){$("loginMessage").textContent="This browser is blocking saved data. Allow site storage and try again.";return}
+  const profiles=readProfiles(),saved=profiles[normalizeName(name)],remote=sharedPlayers
+    .filter(p=>normalizeName(p.name)===normalizeName(name))
+    .reduce((best,p)=>Math.max(best,toBestLevel(p.bestLevel)),0);
+  const firstProfile=Object.keys(profiles).length===0&&!saved;
+  const resume=saved?toLevel(saved.level):firstProfile?level:1;
+  bestLevel=Math.max(saved?toBestLevel(saved.bestLevel):0,remote,firstProfile?resume-1:0);
+  level=Math.max(resume,Math.min(500,bestLevel+1));
+  player={name,level,bestLevel};
+  $("login").classList.remove("open");
+  savePlayerProgress(level);
+  if(sharedError||!sharedDb)$("accountStatus").textContent="Progress is saved on this device; the shared board is unavailable.";
+  start();
+}
+$("loginForm").onsubmit=ev=>{ev.preventDefault();signIn()};
+$("showPassword").onclick=()=>{
+  const input=$("loginPassword"),show=input.type==="password";
+  input.type=show?"text":"password";
+  $("showPassword").textContent=show?"Hide":"Show";
+  $("showPassword").setAttribute("aria-pressed",String(show));
+  input.focus();
+};
+$("loginBoard").onclick=()=>{$("login").classList.remove("open");$("leaderboard").classList.add("open");renderLeaderboard()};
+$("leaders").onclick=()=>{$("leaderboard").classList.add("open");renderLeaderboard();$("closeLeaders").focus()};
+$("closeLeaders").onclick=()=>{$("leaderboard").classList.remove("open");if(!player)$("login").classList.add("open")};
+$("leaderboard").addEventListener("keydown",ev=>{if(ev.key==="Escape")$("closeLeaders").click()});
+async function tap(i,e,swiped=false){
   if(busy)return;
   const slot=S.dock.indexOf(null),b=S.cars[i];
-  if(slot<0||!clear(S.cars,b)){e.classList.remove("shake");void e.offsetWidth;e.classList.add("shake");beep(150);return}
+  if(slot<0||!clear(S.cars,b)){
+    e.style.transform="";e.dragOffset={x:0,y:0};
+    e.classList.remove("shake");void e.offsetWidth;e.classList.add("shake");beep(150);return;
+  }
   busy=true;
   hist.push(JSON.stringify(S));
+  const from=e.style.transform||"none";
+  e.style.transform="";
+  const lot=$("lot").getBoundingClientRect(),car=e.getBoundingClientRect(),[dx,dy]=DIR[b.d];
+  const toX=dx<0?lot.left-car.right-20:dx>0?lot.right-car.left+20:0;
+  const toY=dy<0?lot.top-car.bottom-20:dy>0?lot.bottom-car.top+20:0;
+  await e.animate([{transform:from},{transform:`translate(${toX}px,${toY}px)`}],{duration:swiped?300:240,easing:"ease-in",fill:"forwards"}).finished;
   S.cars[i]=null;S.dock[slot]=b;beep(330);draw();
   while(S.queue.length){
     const k=S.dock.findIndex(d=>d&&d.c===S.queue[0]);
@@ -226,6 +480,10 @@ async function tap(i,e){
 }
 function end(w){
   won=w;
+  if(w){
+    bestLevel=Math.max(bestLevel,level);
+    savePlayerProgress(level<500?level+1:level);
+  }
   $("msg").textContent=w?(level<500?"Level "+level+" complete!":"You finished all 500 levels!"):"The dock is full";
   $("go").textContent=w?(level<500?"Next level":"Play from level 1"):"Try again";
   $("back").hidden=w;
@@ -235,8 +493,11 @@ function start(){S=make(level);hist=[];$("over").style.display="none";draw();str
 function undo(){if(busy||!hist.length)return;S=JSON.parse(hist.pop());$("over").style.display="none";draw()}
 $("undo").onclick=$("back").onclick=undo;
 $("again").onclick=()=>{if(!busy)start()};
-$("go").onclick=()=>{if(won){level=level%500+1;try{localStorage.setItem("hh",level)}catch(e){}}start()};
+$("go").onclick=()=>{if(won){level=level%500+1;savePlayerProgress(level)}start()};
+if(!player)showLogin();
 start();
+renderLeaderboard();
+connectSharedLeaderboard();
 </script>
 </body>
 </html>
